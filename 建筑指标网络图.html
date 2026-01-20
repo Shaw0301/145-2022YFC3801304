@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑前策划指标与使用后评估指标关系网络图</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #f5f5f5;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #control-panel {
+            width: 300px;
+            background: white;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+
+        #visualization {
+            flex: 1;
+            position: relative;
+        }
+
+        h2 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 18px;
+        }
+
+        h3 {
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: #555;
+            font-size: 14px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .indicator-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            background: #fafafa;
+        }
+
+        .indicator-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            background: white;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+
+        .indicator-item:hover {
+            background: #e3f2fd;
+            transform: translateX(5px);
+        }
+
+        .indicator-item.selected {
+            background: #2196F3;
+            color: white;
+        }
+
+        .value-display {
+            display: inline-block;
+            margin-left: 10px;
+            font-weight: normal;
+            color: #6b7a90; /* 灰蓝色，降低饱和度，不抢文字主体 */
+        }
+
+        #svg-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        .node {
+            cursor: pointer;
+        }
+
+        .node circle {
+            stroke: white;
+            stroke-width: 2px;
+        }
+
+        .node text {
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        .link {
+            fill: none;
+            stroke-opacity: 0.6;
+        }
+
+        .link.highlighted {
+            stroke-opacity: 1;
+            stroke-width: 3px;
+        }
+
+        .arrow {
+            fill: #999;
+        }
+
+        .tooltip {
+            position: absolute;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 300px;
+            display: none;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background: #1976D2;
+        }
+
+        .instruction {
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .upload-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            }
+            50% {
+                box-shadow: 0 4px 25px rgba(102, 126, 234, 0.6);
+            }
+        }
+
+        .upload-section label {
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .upload-section input[type="file"] {
+            background: white;
+            border: 3px dashed #667eea;
+            padding: 15px;
+            cursor: pointer;
+        }
+
+        .upload-section input[type="file"]::file-selector-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .upload-section input[type="file"]::file-selector-button:hover {
+            background: #5568d3;
+        }
+
+        .upload-section .btn {
+            background: white;
+            color: #667eea;
+            font-weight: bold;
+            border: 2px solid white;
+        }
+
+        .upload-section .btn:hover {
+            background: #f0f0f0;
+        }
+
+        .path-input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px solid white;
+            border-radius: 4px;
+            font-size: 13px;
+            font-family: 'Consolas', monospace;
+        }
+
+        .csv-paste-area {
+            width: 100%;
+            min-height: 100px;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px dashed white;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: 'Consolas', monospace;
+            resize: vertical;
+        }
+
+        .upload-section small {
+            color: #e0e0e0;
+            font-size: 11px;
+            display: block;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="control-panel">
+            <h2>建筑指标关系网络图</h2>
+            
+            <div class="instruction">
+                <strong>使用说明：</strong><br>
+                1. 上传Excel文件（CSV格式）<br>
+                2. 点击左侧指标查看关系<br>
+                3. 调整阈值和样式<br>
+                4. 拖拽节点调整布局
+            </div>
+
+            <div class="upload-section">
+                <label>📁 上传您的数据文件（CSV格式）</label>
+                <input type="file" id="fileInput" accept=".csv">
+                <small>方式1：点击选择文件或拖拽文件到此</small>
+                
+                <label style="margin-top: 15px;">📋 或直接粘贴文件路径</label>
+                <input type="text" class="path-input" id="pathInput" placeholder="粘贴Excel文件路径，例如：C:\Users\...\data.csv">
+                <small>粘贴后按Enter键，或点击下方按钮</small>
+                
+                <label style="margin-top: 15px;">📝 或直接粘贴CSV数据内容</label>
+                <textarea class="csv-paste-area" id="csvPasteArea" placeholder="直接从Excel复制粘贴数据到这里..."></textarea>
+                
+                <button class="btn" onclick="loadFromPath()">从路径/粘贴内容加载</button>
+                <button class="btn" onclick="loadSampleData()">或加载示例数据试用</button>
+            </div>
+
+            <div class="control-group" style="display:none;">
+                <label>关系强度阈值：<span class="value-display" id="thresholdValue">0.10</span></label>
+                <input type="range" id="thresholdSlider" min="0" max="1" step="0.01" value="0.10">
+            </div>
+
+            <div class="control-group" style="background:#d4e8f0; padding:10px; border-radius:5px; margin-bottom:15px; color:#555555;">
+                <strong>显示规则：</strong><br>
+                <small>选择指标后，自动展示：<br>
+                • 最相关的5个前策划指标<br>
+                • 最相关的5个后评估指标<br>
+                • 每个前指标的top3后评估指标</small>
+            </div>
+
+            <div class="control-group">
+                <label>连线样式：</label>
+                <select id="lineStyle">
+                    <option value="straight">直线</option>
+                    <option value="curved">曲线</option>
+                    <option value="step">阶梯线</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="showArrows" checked> 显示方向箭头
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="showLabels" checked> 显示节点标签
+                </label>
+            </div>
+
+            <h3>前策划指标（来自表头）</h3>
+            <div class="indicator-list" id="indicatorList"></div>
+
+            <button class="btn" onclick="resetVisualization()">重置视图</button>
+        </div>
+
+        <div id="visualization">
+            <div id="svg-container"></div>
+            <div id="info-panel"></div>
+            <div class="tooltip" id="tooltip"></div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let data = {
+            preIndicators: [],  // 表头第1行（简称）
+            postIndicators: [], // 其他行中不在表头的指标
+            relationships: []   // 关系数据
+        };
+        let preIdSet = new Set();
+        let currentSelectedNode = null;
+        let simulation;
+        let svg, g;
+        const width = window.innerWidth - 300;
+        const height = window.innerHeight;
+
+        // 根据当前数据刷新快捷集合
+        function refreshIndicatorSets() {
+            preIdSet = new Set(data.preIndicators.map(ind => ind.id));
+        }
+
+        function isTargetType(id, type) {
+            if (!type) return true;
+            if (type === 'pre') return preIdSet.has(id);
+            if (type === 'post') return !preIdSet.has(id);
+            return false;
+        }
+
+        // 初始化SVG
+        function initSVG() {
+            d3.select("#svg-container").selectAll("*").remove();
+            
+            svg = d3.select("#svg-container")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height);
+
+            // 定义箭头标记（黑色线条式）
+            const defs = svg.append("defs");
+            defs.append("marker")
+                .attr("id", "arrow")
+                .attr("viewBox", "0 -5 10 10")
+                .attr("refX", 0)
+                .attr("refY", 0)
+                .attr("markerWidth", 5)
+                .attr("markerHeight", 5)
+                .attr("orient", "auto")
+                .append("g")
+                .html('<path d="M0,0 L-8,-3" stroke="#a6a6a6" stroke-width="0.7" fill="none"/><path d="M0,0 L-8,3" stroke="#a6a6a6" stroke-width="0.7" fill="none"/>');
+
+            // 添加缩放功能
+            const zoom = d3.zoom()
+                .scaleExtent([0.1, 4])
+                .on("zoom", (event) => {
+                    g.attr("transform", event.transform);
+                });
+
+            svg.call(zoom);
+
+            g = svg.append("g");
+        }
+
+        // 加载示例数据
+        function loadSampleData() {
+            // 生成示例数据
+            data.preIndicators = [];
+            data.postIndicators = [];
+            data.relationships = [];
+
+            // 创建前策划指标 A1-A124
+            for (let i = 1; i <= 124; i++) {
+                data.preIndicators.push({
+                    id: `A${i}`,
+                    name: `前策划指标${i}`,
+                    type: 'pre'
+                });
+            }
+
+            // 创建后评估指标 B1-B156
+            for (let i = 1; i <= 156; i++) {
+                data.postIndicators.push({
+                    id: `B${i}`,
+                    name: `后评估指标${i}`,
+                    type: 'post'
+                });
+            }
+
+            refreshIndicatorSets();
+
+            // 生成随机关系（实际使用时从Excel读取）
+            for (let i = 0; i < data.preIndicators.length; i++) {
+                const source = data.preIndicators[i];
+                
+                // A指标影响其他A指标
+                for (let j = 0; j < data.preIndicators.length; j++) {
+                    if (i !== j && Math.random() > 0.9) { // 10%的概率有关系
+                        data.relationships.push({
+                            source: source.id,
+                            target: data.preIndicators[j].id,
+                            strength: Math.random() * 0.5 + 0.5 // 0.5-1.0
+                        });
+                    }
+                }
+
+                // A指标影响B指标
+                for (let j = 0; j < Math.min(5, data.postIndicators.length); j++) {
+                    const targetIdx = Math.floor(Math.random() * data.postIndicators.length);
+                    if (Math.random() > 0.7) {
+                        data.relationships.push({
+                            source: source.id,
+                            target: data.postIndicators[targetIdx].id,
+                            strength: Math.random() * 0.5 + 0.5
+                        });
+                    }
+                }
+            }
+
+            console.log("示例数据已加载：", data);
+            updateThresholdBounds();
+            updateIndicatorList();
+            alert("示例数据已加载！请点击左侧的指标查看关系网络。");
+        }
+
+        // 从CSV文件加载数据
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const csv = event.target.result;
+                parseCSVData(csv);
+                updateThresholdBounds();
+                updateIndicatorList();
+                alert("数据加载成功！");
+            };
+            reader.readAsText(file);
+        });
+
+        // 从路径或粘贴内容加载
+        function loadFromPath() {
+            const csvContent = document.getElementById('csvPasteArea').value.trim();
+            const filePath = document.getElementById('pathInput').value.trim();
+            
+            // 优先使用粘贴的CSV内容
+            if (csvContent) {
+                parseCSVData(csvContent);
+                updateThresholdBounds();
+                updateIndicatorList();
+                alert("CSV数据加载成功！共" + data.preIndicators.length + "个前策划指标，" + data.postIndicators.length + "个后评估指标。");
+                return;
+            }
+            
+            // 如果没有粘贴内容，尝试使用路径
+            if (filePath) {
+                alert("提示：由于浏览器安全限制，无法直接读取本地文件路径。\n\n请选择以下方式之一：\n1. 点击'📁上传'按钮选择文件\n2. 打开CSV文件，复制所有内容粘贴到'📝粘贴CSV数据'框中\n3. 将文件拖拽到文件选择框");
+                return;
+            }
+            
+            alert("请先粘贴文件路径或CSV数据内容！");
+        }
+
+        // 路径输入框回车事件
+        document.getElementById('pathInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                loadFromPath();
+            }
+        });
+
+        // 添加拖拽支持
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.querySelector('.upload-section');
+        
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadSection.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadSection.addEventListener(eventName, () => {
+                uploadSection.style.transform = 'scale(1.02)';
+            });
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadSection.addEventListener(eventName, () => {
+                uploadSection.style.transform = 'scale(1)';
+            });
+        });
+        
+        uploadSection.addEventListener('drop', function(e) {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                const file = files[0];
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const csv = event.target.result;
+                    parseCSVData(csv);
+                    updateIndicatorList();
+                    alert("文件拖拽成功！数据已加载。");
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // 解析CSV数据
+        function parseCSVData(csv) {
+            const lines = csv.split(/\r?\n/).filter(line => line.trim() !== '');
+            data.preIndicators = [];
+            data.postIndicators = [];
+            data.relationships = [];
+
+            if (lines.length < 2) {
+                console.warn('CSV 数据不足，至少需要两行表头');
+                return;
+            }
+
+            // 第一行：简称；第二行：对应的指标名称
+            const headerIds = lines[0].split(',').slice(2).map(id => id.trim()).filter(Boolean);
+            const headerNamesRow = lines[1] ? lines[1].split(',') : [];
+            const headerNames = headerNamesRow.slice(2).map(name => name.trim());
+
+            headerIds.forEach((id, idx) => {
+                const name = headerNames[idx] ? headerNames[idx] : id;
+                data.preIndicators.push({ id, name, type: 'pre' });
+            });
+            refreshIndicatorSets();
+
+            // 处理数据行（从第3行开始）
+            for (let i = 2; i < lines.length; i++) {
+                const cols = lines[i].split(',');
+                if (cols.length < 2) continue;
+
+                const targetId = (cols[0] || '').trim();
+                if (!targetId) continue;
+                const targetName = (cols[1] || targetId).trim();
+
+                const isPre = preIdSet.has(targetId);
+                const targetCollection = isPre ? data.preIndicators : data.postIndicators;
+                if (!targetCollection.find(ind => ind.id === targetId)) {
+                    targetCollection.push({
+                        id: targetId,
+                        name: targetName || targetId,
+                        type: isPre ? 'pre' : 'post'
+                    });
+                }
+
+                // 解析关系强度，列与表头的前指标一一对应
+                for (let j = 2; j < cols.length && j - 2 < data.preIndicators.length; j++) {
+                    const raw = cols[j].trim();
+                    if (!raw || raw === '-' || isNaN(raw)) continue;
+
+                    const strength = parseFloat(raw);
+                    if (!isFinite(strength) || strength <= 0) continue;
+
+                    const sourceId = data.preIndicators[j - 2].id;
+                    data.relationships.push({
+                        source: sourceId,
+                        target: targetId,
+                        strength
+                    });
+                }
+            }
+
+            refreshIndicatorSets();
+            console.log("CSV数据解析完成：", data);
+        }
+
+        // 根据数据动态调整阈值滑杆范围
+        function updateThresholdBounds() {
+            const slider = document.getElementById('thresholdSlider');
+            const display = document.getElementById('thresholdValue');
+            if (!data || !data.relationships || data.relationships.length === 0) return;
+
+            const strengths = data.relationships
+                .map(r => r.strength)
+                .filter(s => typeof s === 'number' && !isNaN(s));
+            if (strengths.length === 0) return;
+
+            const minS = Math.min(...strengths);
+            const maxS = Math.max(...strengths);
+
+            // 保证下限不小于0，上限至少为1，保留两位小数
+            const newMin = Math.max(0, Math.floor(minS * 100) / 100);
+            const newMax = Math.max(1, Math.ceil(maxS * 100) / 100);
+
+            slider.min = newMin;
+            slider.max = newMax;
+            slider.step = 0.01;
+            // 以数据下限作为默认阈值，避免初始就筛空
+            slider.value = newMin;
+            display.textContent = slider.value;
+        }
+
+        // 更新指标列表
+        function updateIndicatorList() {
+            const listContainer = document.getElementById('indicatorList');
+            listContainer.innerHTML = '';
+
+            data.preIndicators.forEach(indicator => {
+                const div = document.createElement('div');
+                div.className = 'indicator-item';
+                div.textContent = `${indicator.id}: ${indicator.name}`;
+                div.onclick = () => selectIndicator(indicator.id);
+                listContainer.appendChild(div);
+            });
+        }
+
+        // 选择指标并可视化
+        function selectIndicator(indicatorId) {
+            currentSelectedNode = indicatorId;
+
+            // 更新列表选中状态
+            document.querySelectorAll('.indicator-item').forEach(item => {
+                item.classList.remove('selected');
+                if (item.textContent.startsWith(indicatorId + ':')) {
+                    item.classList.add('selected');
+                }
+            });
+
+            visualizeNetwork(indicatorId);
+        }
+
+        // 获取与某指标相关的top-N指标
+        function getTopRelatedIndicators(sourceId, count, targetType = null) {
+            let links = data.relationships.filter(rel => rel.source === sourceId);
+            if (targetType) {
+                links = links.filter(rel => isTargetType(rel.target, targetType));
+            }
+            // 按强度从高到低排序
+            links.sort((a, b) => b.strength - a.strength);
+            return links.slice(0, count);
+        }
+
+        // 可视化网络
+        function visualizeNetwork(sourceId) {
+            // 获取top 5前策划指标（A开头）和top 5后评估指标（B开头）
+            const top5PreLinks = getTopRelatedIndicators(sourceId, 5, 'pre');
+            const top5PostLinks = getTopRelatedIndicators(sourceId, 5, 'post');
+
+            // 收集直接相关的节点和连接
+            const nodeIds = new Set([sourceId]);
+            let linksToShow = [];
+
+            // 添加top 5前策划指标
+            top5PreLinks.forEach(link => {
+                nodeIds.add(link.target);
+                linksToShow.push(link);
+            });
+
+            // 添加top 5后评估指标
+            top5PostLinks.forEach(link => {
+                nodeIds.add(link.target);
+                linksToShow.push(link);
+            });
+
+            // 从显示的5个前策划指标中，获取每个指标的top 3后评估指标
+            top5PreLinks.forEach(preLink => {
+                const preIndicatorId = preLink.target;
+                const top3PostForPre = getTopRelatedIndicators(preIndicatorId, 3, 'post');
+                top3PostForPre.forEach(postLink => {
+                    nodeIds.add(postLink.target);
+                    linksToShow.push(postLink);
+                });
+            });
+
+            // 去重连接，避免重复边导致不必要的计算
+            const linkKeySet = new Set();
+            linksToShow = linksToShow.filter(l => {
+                const k = `${l.source}|${l.target}`;
+                if (linkKeySet.has(k)) return false;
+                linkKeySet.add(k);
+                return true;
+            });
+
+            // 如果完全没有关系，回退为仅显示单个节点
+            if (linksToShow.length === 0) {
+                const preInd = data.preIndicators.find(ind => ind.id === sourceId);
+                const postInd = data.postIndicators.find(ind => ind.id === sourceId);
+                const srcNode = preInd ? { ...preInd } : (postInd ? { ...postInd } : { id: sourceId, name: sourceId, type: preIdSet.has(sourceId) ? 'pre' : 'post' });
+                const nodes = [srcNode];
+                drawNetwork(nodes, [], sourceId);
+                return;
+            }
+
+            // 创建节点数组
+            const nodes = Array.from(nodeIds).map(id => {
+                const preInd = data.preIndicators.find(ind => ind.id === id);
+                if (preInd) return { id: preInd.id, name: preInd.name, type: preInd.type };
+                const postInd = data.postIndicators.find(ind => ind.id === id);
+                if (postInd) return { id: postInd.id, name: postInd.name, type: postInd.type };
+                return { id, name: id, type: preIdSet.has(id) ? 'pre' : 'post' };
+            });
+
+            // 绘制网络图
+            drawNetwork(nodes, linksToShow, sourceId);
+        }
+
+        // 绘制网络图
+        function drawNetwork(nodes, links, sourceId) {
+            // 如果之前已有仿真在运行，先停止以避免累积导致卡顿
+            if (simulation) {
+                try {
+                    simulation.stop();
+                    simulation.on("tick", null);
+                } catch (e) {
+                    console.warn("停止旧仿真时出错：", e);
+                }
+            }
+            initSVG();
+            // 克隆链接数据，避免 d3.forceLink 直接修改原始 data.relationships（source/target 会被替换为节点对象）
+            const simLinks = links.map(l => ({ source: l.source, target: l.target, strength: l.strength }));
+            // 创建力导向图，优化参数减少重叠
+            simulation = d3.forceSimulation(nodes)
+                .force("link", d3.forceLink(simLinks).id(d => d.id).distance(200))
+                .force("charge", d3.forceManyBody().strength(-500))
+                .force("center", d3.forceCenter(width / 2, height / 2))
+                .force("collision", d3.forceCollide().radius(50))
+                .force("x", d3.forceX(width / 2).strength(0.05))
+                .force("y", d3.forceY(height / 2).strength(0.05));
+
+            const lineStyle = document.getElementById('lineStyle').value;
+            const showArrows = document.getElementById('showArrows').checked;
+
+            // 绘制连线
+            const linkGroup = g.append("g");
+            
+            const link = linkGroup
+                .selectAll("path")
+                .data(simLinks)
+                .enter().append("path")
+                .attr("class", "link")
+                // 使用更高对比度的配色（Turbo），在白色背景下更醒目
+                .attr("stroke", d => d3.interpolateTurbo(d.strength))
+                .attr("stroke-width", d => Math.sqrt(d.strength) * 1.8);
+
+            // 添加箭头（放在连线中间）
+            const arrows = linkGroup
+                .selectAll(".arrow-marker")
+                .data(simLinks)
+                .enter().append("g")
+                .attr("class", "arrow-marker")
+                .style("display", showArrows ? "block" : "none");
+
+            arrows.append("path")
+                .attr("d", "M0,0 L-8,-3 M0,0 L-8,3")
+                .attr("stroke", "#a6a6a6")
+                .attr("stroke-width", 0.7)
+                .attr("fill", "none");
+
+            // 添加强度标签
+            const labels = linkGroup
+                .selectAll(".link-label")
+                .data(simLinks)
+                .enter().append("text")
+                .attr("class", "link-label")
+                .attr("text-anchor", "middle")
+                .attr("dy", -3)
+                .style("font-size", "8px")
+                .style("fill", "#777")
+                .style("font-weight", "normal")
+                .style("background", "transparent")
+                .style("pointer-events", "none")
+                .text(d => (typeof d.strength === 'number' ? d.strength : parseFloat(d.strength || '0')).toFixed(2));
+
+            // 已移除标签底纹，保留纯文本显示
+
+            // 绘制节点
+            const node = g.append("g")
+                .selectAll("g")
+                .data(nodes)
+                .enter().append("g")
+                .attr("class", "node")
+                .call(d3.drag()
+                    .on("start", dragstarted)
+                    .on("drag", dragged)
+                    .on("end", dragended))
+                .on("click", (event, d) => {
+                    if (d.type === 'pre') {
+                        selectIndicator(d.id);
+                    }
+                })
+                .on("mouseover", showTooltip)
+                .on("mouseout", hideTooltip);
+
+            node.append("circle")
+                .attr("r", d => d.id === sourceId ? 18 : (d.type === 'pre' ? 15 : 12))
+                .attr("fill", "white")
+                .attr("stroke", d => d.id === sourceId ? "#FF5722" : (d.type === 'pre' ? "#FF5722" : "#999999"))
+                .attr("stroke-width", d => d.id === sourceId ? 4 : 2.5);
+
+            // 节点内部文字
+            node.append("text")
+                .attr("text-anchor", "middle")
+                .attr("dy", "0.35em")
+                .text(d => d.id)
+                .style("font-size", d => d.id === sourceId ? "11px" : "9px")
+                .style("font-weight", d => d.id === sourceId ? "bold" : "normal")
+                .style("fill", d => d.id === sourceId ? "#FF5722" : (d.type === 'pre' ? "#FF5722" : "#666"))
+                .style("pointer-events", "none");
+
+            // 外部标签（指标名称）
+            if (document.getElementById('showLabels').checked) {
+                node.append("text")
+                    .attr("dx", d => d.id === sourceId ? 22 : (d.type === 'pre' ? 18 : 15))
+                    .attr("dy", 4)
+                    .text(d => d.name.length > 10 ? d.name.substring(0, 10) + '...' : d.name)
+                    .style("font-size", "10px")
+                    .style("fill", "#333");
+            }
+
+            // 更新位置
+            simulation.on("tick", () => {
+                link.attr("d", d => {
+                    if (lineStyle === 'straight') {
+                        return `M${d.source.x},${d.source.y} L${d.target.x},${d.target.y}`;
+                    } else if (lineStyle === 'curved') {
+                        const dx = d.target.x - d.source.x;
+                        const dy = d.target.y - d.source.y;
+                        const dr = Math.sqrt(dx * dx + dy * dy);
+                        return `M${d.source.x},${d.source.y} A${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+                    } else { // step
+                        const midX = (d.source.x + d.target.x) / 2;
+                        return `M${d.source.x},${d.source.y} L${midX},${d.source.y} L${midX},${d.target.y} L${d.target.x},${d.target.y}`;
+                    }
+                });
+
+                // 更新箭头位置（在连线中间偏后一点）
+                arrows.attr("transform", d => {
+                    const midX = (d.source.x + d.target.x) / 2;
+                    const midY = (d.source.y + d.target.y) / 2;
+                    const dx = d.target.x - d.source.x;
+                    const dy = d.target.y - d.source.y;
+                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                    return `translate(${midX},${midY}) rotate(${angle})`;
+                });
+
+                // 更新标签位置
+                labels.attr("x", d => (d.source.x + d.target.x) / 2)
+                      .attr("y", d => (d.source.y + d.target.y) / 2 - 9);
+
+                node.attr("transform", d => `translate(${d.x},${d.y})`);
+            });
+        }
+
+        // 仅切换箭头显示，避免整体重绘
+        function toggleArrows() {
+            const show = document.getElementById('showArrows').checked;
+            if (typeof d3 !== 'undefined') {
+                d3.selectAll('.arrow-marker').style('display', show ? 'block' : 'none');
+            }
+        }
+
+        // 拖拽函数
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // 提示框
+        function showTooltip(event, d) {
+            const tooltip = document.getElementById('tooltip');
+            const relatedLinks = data.relationships.filter(rel => 
+                (rel.source === d.id || rel.target === d.id)
+            );
+            
+            tooltip.innerHTML = `
+                <strong>${d.id}</strong><br>
+                ${d.name}<br>
+                类型: ${d.type === 'pre' ? '前策划指标' : '后评估指标'}<br>
+                关系数: ${relatedLinks.length}
+            `;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (event.pageX + 10) + 'px';
+            tooltip.style.top = (event.pageY + 10) + 'px';
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+
+        // 重置视图
+        function resetVisualization() {
+            if (currentSelectedNode) {
+                selectIndicator(currentSelectedNode);
+            }
+        }
+
+        // 事件监听
+        // 注：阈值滑杆已隐藏，固定使用top-N排序逻辑
+
+        document.getElementById('lineStyle').addEventListener('change', function() {
+            if (currentSelectedNode) {
+                selectIndicator(currentSelectedNode);
+            }
+        });
+
+        document.getElementById('showArrows').addEventListener('change', function() {
+            toggleArrows();
+        });
+
+        document.getElementById('showLabels').addEventListener('change', function() {
+            if (currentSelectedNode) {
+                selectIndicator(currentSelectedNode);
+            }
+        });
+
+        // 初始化
+        initSVG();
+    </script>
+</body>
+</html>
